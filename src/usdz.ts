@@ -110,12 +110,20 @@ function isExportableTexture(texture: unknown): texture is Texture {
   const candidate = texture as Texture & { isCompressedTexture?: boolean; image?: unknown };
   if (candidate.isCompressedTexture) return false;
   if (typeof document === 'undefined') return false;
-  const image = candidate.image;
-  return (
+  const image = candidate.image as { width?: unknown; height?: unknown } | null | undefined;
+  const validSource =
     (typeof HTMLImageElement !== 'undefined' && image instanceof HTMLImageElement) ||
     (typeof HTMLCanvasElement !== 'undefined' && image instanceof HTMLCanvasElement) ||
     (typeof OffscreenCanvas !== 'undefined' && image instanceof OffscreenCanvas) ||
-    (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)
+    (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap);
+  if (!validSource || !image) return false;
+  return (
+    typeof image.width === 'number' &&
+    typeof image.height === 'number' &&
+    Number.isFinite(image.width) &&
+    Number.isFinite(image.height) &&
+    image.width > 0 &&
+    image.height > 0
   );
 }
 

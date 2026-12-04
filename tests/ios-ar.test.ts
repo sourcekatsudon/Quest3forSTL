@@ -311,6 +311,30 @@ describe('USDZ export for Apple AR Quick Look', () => {
     parsedBase.geometry.dispose();
   });
 
+  it('strips non-exportable or unloaded textures safely and reports texture omission caveat', async () => {
+    const box = new BoxGeometry(0.1, 0.1, 0.1);
+    const mat = new MeshStandardMaterial({ color: 0xffffff });
+    // Simulate a texture with an unloaded/non-DOM image object (e.g. DataTexture or empty image)
+    mat.map = { isTexture: true, image: { width: 0, height: 0 } } as unknown as MeshStandardMaterial['map'];
+    const mesh = new Mesh(box, mat);
+    const glbScene = new Group();
+    glbScene.add(mesh);
+
+    const parsed: ParsedModel = {
+      geometry: box,
+      scene: glbScene,
+      triangles: 12,
+      dimensions: { width: 100, depth: 100, height: 100 },
+    };
+
+    const result = await exportParsedModelToUsdz(parsed, { name: 'textured.glb', format: 'glb' });
+    expect(result.bytes.byteLength).toBeGreaterThan(100);
+    expect(result.notes.some((n) => n.includes('テクスチャ'))).toBe(true);
+
+    box.dispose();
+    mat.dispose();
+  });
+
   it('rejects overly complex models above the safe browser USDZ triangle budget', () => {
     const parsed = parseSTL(createBoxStl(10, 10, 10));
     parsed.triangles = MAX_USDZ_TRIANGLES + 1;
