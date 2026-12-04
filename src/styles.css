@@ -94,3 +94,50 @@
 .delete-actions{display:flex;justify-content:flex-end;gap:12px}
 .delete-actions button{font-size:18px;padding:12px 20px;border-radius:6px;background:#edf2f3}
 .delete-actions .delete-confirm{background:#ad3944;color:#fff}
+
+/* iPhone / iPad Apple AR Quick Look action and dialog */
+.viewer-actions{flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);white-space:normal}
+.ios-ar-action{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:9px;height:49px;padding:0 18px;border-radius:5px;border:1px solid #b8cfd4;background:#f3f7f8;color:#233b42;font-size:18px;font-weight:500;text-decoration:none;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.ios-ar-action svg{width:20px;height:20px;flex-shrink:0}
+.ios-ar-action:hover{background:#e6f0f2;border-color:#8cb7be}
+.ios-ar-action:active{transform:translateY(1px)}
+.ios-ar-link{background:#263c42;border-color:#263c42;color:#fff;box-shadow:0 6px 20px #263c4224}
+.ios-ar-link:hover{background:#345058;border-color:#345058}
+.ios-ar-button.is-error{background:#fff4f4;border-color:#d9a4a9;color:#8f3039}
+.ios-ar-button.is-error:hover{background:#ffe9eb;border-color:#c27880}
+.ios-ar-button.is-busy{opacity:.8}
+.ios-ar-quicklook-img{position:absolute;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none}
+.ios-ar-status{flex-basis:100%;margin:2px 0 0;padding:4px 10px;border-radius:4px;background:#f4f8f9e6;color:#4a6369;font-size:13.5px;line-height:1.5;text-align:center}
+.ios-ar-status.is-error{background:#fff2f2f2;color:#8f3039}
+.explosion-open .ios-ar-status{display:none}
+.ios-ar-dialog{border:1px solid #e6eded;border-radius:12px;width:460px;max-width:calc(100vw - 32px);padding:38px 34px 26px;box-shadow:0 24px 100px #233d4226;text-align:center;color:#2e4045}
+.ios-ar-dialog::backdrop{background:#24353845;backdrop-filter:blur(5px)}
+.ios-ar-close{position:absolute;right:13px;top:9px;background:transparent;font-size:37.5px;font-weight:300;width:44px;height:44px;color:#92a3a7}
+.ios-ar-dialog-icon{width:49px;height:49px;border-radius:12px;background:#edf5f6;display:grid;place-items:center;margin:0 auto 20px;color:#2c4a52}
+.ios-ar-dialog-icon svg{width:28px;height:28px}
+.ios-ar-dialog>.section-kicker{font-size:12px;letter-spacing:.15em}
+.ios-ar-dialog h2{font-size:27px;font-weight:500;margin:12px 0 12px;letter-spacing:.02em}
+.ios-ar-dialog-status{font-size:16px;line-height:1.8;color:#52676d;margin:0}
+.ios-ar-dialog-model{font-size:14px;line-height:1.7;color:#3d585f;background:#f3f8f9;border:1px solid #dfecee;border-radius:6px;padding:8px 12px;margin:14px 0 0;overflow-wrap:anywhere}
+.ios-ar-dialog-error{font-size:14px;line-height:1.7;color:#8f3039;background:#fff3f4;border:1px solid #ecd0d3;border-radius:6px;padding:8px 12px;margin:12px 0 0;overflow-wrap:anywhere}
+.ios-ar-dialog-notes{margin:12px 0 0;padding:10px 14px 10px 28px;text-align:left;background:#f8fafb;border:1px solid #e4ecee;border-radius:6px;font-size:13.5px;line-height:1.7;color:#5f7278}
+.ios-ar-dialog-launch{position:relative;height:46px;margin:18px 0 0;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:5px;background:#263c42;color:#fff;font-size:17px;font-weight:500;text-decoration:none;transition:background .2s}
+.ios-ar-dialog-launch:hover{background:#345058}
+.ios-ar-dialog-launch svg{width:19px;height:19px}
+.ios-ar-retry{width:100%;height:44px;margin:16px 0 0;border-radius:5px;background:#263c42;color:#fff;font-size:16.5px;font-weight:500}
+.ios-ar-retry:hover{background:#345058}
+.ios-ar-share-box{margin-top:22px}
+.ios-ar-qr-row{display:flex;align-items:center;gap:20px;text-align:left}
+.ios-ar-qr{width:111px!important;height:111px!important;border:1px solid #e7eeee;padding:7px;border-radius:5px;flex-shrink:0}
+.ios-ar-qr-disabled{width:111px;height:111px;border:1px dashed #c8d6d9;border-radius:5px;background:#f6f9fa;color:#788c91;font-size:12px;line-height:1.5;display:grid;place-items:center;text-align:center;padding:8px;flex-shrink:0}
+.ios-ar-qr-row>div{min-width:0;flex:1}
+.ios-ar-url{font-size:14px;color:#8b9da2;line-height:1.6;overflow-wrap:anywhere;max-height:48px;overflow:auto;margin:0 0 10px}
+.ios-ar-copy{font-size:15px;background:transparent;border-bottom:1px solid #b5cdd1;padding:0 0 5px;color:#557f89;display:inline-flex;align-items:center;gap:10px}
+.ios-ar-copy:disabled{opacity:.45;cursor:not-allowed;border-bottom-color:#d4dfe1;color:#8f9fa3}
+.ios-ar-qr-hint{font-size:12px;display:block;color:#8b999d;margin-top:10px;line-height:1.7}
+.ios-ar-share-note{font-size:13px;line-height:1.7;color:#6c7e83;margin:16px 0 0}
+.ios-ar-open-quest{margin:14px auto 0;padding:8px 14px;border:1px solid #d2e2e5;border-radius:5px;background:#fff;color:#176f7d;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.ios-ar-open-quest:hover{background:#f0f8f9;border-color:#9dc6cc}
+.ios-ar-footnote{font-size:12.5px;line-height:1.7;color:#8a999d;margin:18px 0 0;padding-top:14px;border-top:1px solid #edf1f1}
+@media(max-width:760px){.ios-ar-action{height:43px;font-size:15px;padding:0 14px;gap:7px}.ios-ar-action svg{width:18px;height:18px}.ios-ar-dialog{padding:32px 22px 22px}.ios-ar-dialog h2{font-size:23px}.ios-ar-qr-row{gap:15px}}
+@media(max-width:540px){.viewer-actions{bottom:116px;gap:7px}.viewer-actions .xr-entry{font-size:15px;padding:10px 13px}.viewer-actions .quest-primary{height:40px;font-size:15px;padding:0 13px;gap:6px}.ios-ar-action{height:40px;font-size:14.5px;padding:0 13px;gap:6px}.has-model .canvas-host{top:214px;bottom:232px}.ios-ar-status{font-size:12px}}
