@@ -1,4 +1,4 @@
-import {Bench,Piece} from './bench';
+import {Bench} from './bench';
 import {
  World, createSystem, Entity, Vector3, Quaternion, Mesh, Group, MeshStandardMaterial,
  BoxGeometry, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState,
@@ -79,6 +79,10 @@ export class RoomSystem extends createSystem({
   bind(this.materialsPanel,'AnimationStop',()=>this.setAnimationPlaying(false));
   for(const [id,preset] of [['Glass','glass'],['Aluminum','aluminum'],['SUS','sus'],['Plastic','plastic']])bind(this.materialsPanel,id,()=>this.setSurface(preset));
   for(const [i,color] of ['#e9ecef','#343a40','#c84646','#327dc4','#d6ad44','#529a70','#9964b2','#e48b47'].entries())bind(this.materialsPanel,`Color${i}`,()=>this.setSurface(undefined,color));
+  bind(this.controls,'BenchUndo',()=>{
+   const b=this.bench;
+   if(b&&!b.actors.some(actor=>actor.hasComponent(Grabbed)))b.work.undo();
+  });
   bind(this.controls,'Bench',()=>this.toggleBench());
   bind(this.controls,'Explode',()=>{
    this.closeBench();
@@ -318,7 +322,7 @@ export class RoomSystem extends createSystem({
   finally{this.loading=false;}
  }
  private bench?:{
-  model:Entity; work:Bench; actors:Map<Piece,Entity>; held:Set<Piece>;
+  model:Entity; work:Bench; actors:Entity[];
   stage:Entity; table:Mesh<BoxGeometry,MeshStandardMaterial>; ghost:MeshStandardMaterial; guide:Group;
   pointers:Object3D['pointerEvents'];
  };
@@ -343,15 +347,15 @@ export class RoomSystem extends createSystem({
   guide.position.copy(work.dock.position);guide.quaternion.copy(work.dock.quaternion);
   guide.scale.copy(work.dock.scale);
   for(const p of parts)guide.add(new Mesh(p.mesh.geometry,ghost));
-  stageRoot.add(table,guide,work.dock);
+  stageRoot.add(table,guide);
   const stage=this.world.createTransformEntity(stageRoot,{persistent:true});
-  const actors=new Map<Piece,Entity>();
-  this.bench={model,work,actors,held:new Set(),stage,table,ghost,guide,pointers:model.object3D.pointerEvents};
+  const actors:Entity[]=[];
+  this.bench={model,work,actors,stage,table,ghost,guide,pointers:model.object3D.pointerEvents};
   model.object3D.pointerEvents='none';model.object3D.visible=false;
   if(this.outline)this.outline.visible=false;
-  for(const piece of work.pieces){
+  for(const piece of work.handles){
    const actor=this.world.createTransformEntity(piece,{persistent:true});
-   actors.set(piece,actor);
+   actors.push(actor);
    actor.addComponent(RayInteractable);
    actor.addComponent(TwoHandsGrabbable,{translate:true,rotate:true,scale:false});
   }
@@ -361,25 +365,16 @@ export class RoomSystem extends createSystem({
  private updateBench(){
   const b=this.bench;if(!b)return;
   const {actors,work}=b;
-  const held=new Set<Piece>();
-  for(const [piece,actor] of actors)if(actor.hasComponent(Grabbed))held.add(piece);
-  for(const piece of b.held)if(!held.has(piece)){
-   if(work.release(piece,held)){
-    actors.get(piece)!.dispose();actors.delete(piece);
-   }
-  }
-  b.held=held;
-  const hand=held.values().next().value;
-  const target=hand?work.preview(hand,held):undefined;
-  // Only the missing parts remain translucent at the final fixture.
-  if(b.guide.userData.count!==work.dock.ids.length){
-   b.guide.userData.count=work.dock.ids.length;
-   for(let i=0;i<work.views.length;i++)b.guide.children[i].visible=work.views[i].parent!==work.dock;
-  }
+  const active=new Set<number>();
+  actors.forEach((actor,i)=>{if(actor.hasComponent(Grabbed))active.add(i);});
+  const {hand,target}=work.tick(active);
+  for(let i=0;i<work.views.length;i++)b.guide.children[i].visible=work.owner(i)!==work.dock;
+  b.ghost.visible=work.pieces.size>0;
   b.ghost.emissive.setHex(target===work.dock?0x00ff88:0);
-  this.text('ExplosionValue',hand?(target===work.dock?'離して完成位置へ':target?'離して接合':work.views[hand.ids[0]].name+' / 橙に合わせる'):
-   actors.size?'配置済 '+work.dock.ids.length+' / '+work.views.length+'　残り '+actors.size+' 組':'組立完了 ✓');
-  if(!actors.size)b.ghost.visible=false;
+  this.text('BenchUndoLabel',active.size?'手を離すと取り消せます':work.canUndo?'Undo　直前の接合を戻す':'Undo　接合履歴なし');
+  this.text('Selection',work.pulling?'両手を5cm広げて分離':hand?'別の部品をつかみ引くと分離':'完成位置から4cm引いて外す');
+  this.text('ExplosionValue',hand?(target===work.dock?'離して完成位置へ':target?'離して接合':'橙の部品に合わせる'):
+   work.pieces.size?'配置済 '+work.dock.ids.length+' / '+work.views.length+'　残り '+work.pieces.size+' 組':'組立完了 ✓');
  }
  private closeBench(){
   const b=this.bench;if(!b)return;
@@ -415,6 +410,7 @@ export class RoomSystem extends createSystem({
   this.text('ExplodeLabel',available?open?'爆発図を閉じる':'爆発図':entity?.object3D?.userData.explosionReason??'爆発図 部品構成が必要です');
   this.controls.getElementById('Bench')?.setProperties({display:entity&&this.assemblies.get(entity)?.every(p=>p.generated)?'flex':'none'});
   this.controls.getElementById('ExplosionSlider')?.setProperties({display:this.bench?'none':'flex'});
+  this.controls.getElementById('BenchUndo')?.setProperties({display:this.bench?'flex':'none'});
   this.text('BenchLabel',this.bench?'検査終了・元に戻す':'組立検査を始める');
   if(this.bench)return;
   this.text('ExplosionValue',`分離量 ${Math.round(value*100)}%  0%で組立に戻る`);
