@@ -1,3 +1,4 @@
+import {Bench} from './bench';
 import {
  World, createSystem, Entity, Vector3, Quaternion, Mesh, Group, MeshStandardMaterial,
  BoxGeometry, PhysicsBody, PhysicsShape, PhysicsShapeType, PhysicsState,
@@ -78,7 +79,13 @@ export class RoomSystem extends createSystem({
   bind(this.materialsPanel,'AnimationStop',()=>this.setAnimationPlaying(false));
   for(const [id,preset] of [['Glass','glass'],['Aluminum','aluminum'],['SUS','sus'],['Plastic','plastic']])bind(this.materialsPanel,id,()=>this.setSurface(preset));
   for(const [i,color] of ['#e9ecef','#343a40','#c84646','#327dc4','#d6ad44','#529a70','#9964b2','#e48b47'].entries())bind(this.materialsPanel,`Color${i}`,()=>this.setSurface(undefined,color));
+  bind(this.controls,'BenchUndo',()=>{
+   const b=this.bench;
+   if(b&&!b.actors.some(actor=>actor.hasComponent(Grabbed)))b.work.undo();
+  });
+  bind(this.controls,'Bench',()=>this.toggleBench());
   bind(this.controls,'Explode',()=>{
+   this.closeBench();
    const entity=this.selected;if(!entity||!this.assemblies.has(entity))return;
    const open=!entity.getValue(RoomModel,'explosionOpen');
    entity.setValue(RoomModel,'explosionOpen',open);
@@ -206,6 +213,7 @@ export class RoomSystem extends createSystem({
   this.controls.getElementById('Gravity')?.setProperties({backgroundColor:on?'#b9dfe4':'#e5f2f4'});
  }
  private toggleGravity(){
+  this.closeBench();
   if(this.measurementLocked)return;
   const entity=this.selected;if(!entity)return;
   const on=!entity.getValue(RoomModel,'gravity');entity.setValue(RoomModel,'gravity',on);
@@ -313,7 +321,78 @@ export class RoomSystem extends createSystem({
   }catch(error){console.error(error);this.text('Selection','モデルを読み込めませんでした');}
   finally{this.loading=false;}
  }
+ private bench?:{
+  model:Entity; work:Bench; actors:Entity[];
+  stage:Entity; table:Mesh<BoxGeometry,MeshStandardMaterial>; ghost:MeshStandardMaterial; guide:Group;
+  pointers:Object3D['pointerEvents'];
+ };
+ private toggleBench(){
+  if(this.bench){this.closeBench();return;}
+  const model=this.selected, parts=model&&this.assemblies.get(model);
+  if(this.measurementLocked||!model?.object3D||!parts||!parts.every(p=>p.generated))return;
+  this.setExplosion(0);
+  const head=this.player.head;
+  const direction=new Vector3(0,0,-1).applyQuaternion(head.getWorldQuaternion(new Quaternion()));
+  direction.y=0;direction.normalize();
+  const yaw=Math.atan2(-direction.x,-direction.z);
+  const center=head.getWorldPosition(new Vector3()).addScaledVector(direction,.60);
+  center.y=Math.max(.35,center.y-.46);
+  const work=new Bench(parts.map(p=>p.mesh),center,yaw);
+  const stageRoot=new Group();
+  stageRoot.pointerEvents='none';
+  const table=new Mesh(new BoxGeometry(work.width,.015,work.depth),new MeshStandardMaterial({color:0x294554,roughness:.85}));
+  table.position.copy(center);table.position.y-=.0075;table.rotation.y=yaw;
+  const ghost=new MeshStandardMaterial({color:0x54ceff,transparent:true,opacity:.14,depthWrite:false});
+  const guide=new Group();
+  guide.position.copy(work.dock.position);guide.quaternion.copy(work.dock.quaternion);
+  guide.scale.copy(work.dock.scale);
+  for(const p of parts)guide.add(new Mesh(p.mesh.geometry,ghost));
+  stageRoot.add(table,guide);
+  const stage=this.world.createTransformEntity(stageRoot,{persistent:true});
+  const actors:Entity[]=[];
+  this.bench={model,work,actors,stage,table,ghost,guide,pointers:model.object3D.pointerEvents};
+  model.object3D.pointerEvents='none';model.object3D.visible=false;
+  if(this.outline)this.outline.visible=false;
+  for(const piece of work.handles){
+   const actor=this.world.createTransformEntity(piece,{persistent:true});
+   actors.push(actor);
+   actor.addComponent(RayInteractable);
+   actor.addComponent(TwoHandsGrabbable,{translate:true,rotate:true,scale:false});
+  }
+  this.renderExplosion();
+  this.text('Selection','橙は接触相手・水色は完成位置');
+ }
+ private updateBench(){
+  const b=this.bench;if(!b)return;
+  const {actors,work}=b;
+  const active=new Set<number>();
+  actors.forEach((actor,i)=>{if(actor.hasComponent(Grabbed))active.add(i);});
+  const {hand,target}=work.tick(active);
+  for(let i=0;i<work.views.length;i++)b.guide.children[i].visible=work.owner(i)!==work.dock;
+  b.ghost.visible=work.pieces.size>0;
+  b.ghost.emissive.setHex(target===work.dock?0x00ff88:0);
+  this.text('BenchUndoLabel',active.size?'手を離すと取り消せます':work.canUndo?'Undo　直前の接合を戻す':'Undo　接合履歴なし');
+  this.text('Selection',work.pulling?'両手を5cm広げて分離':hand?'別の部品をつかみ引くと分離':'完成位置から4cm引いて外す');
+  this.text('ExplosionValue',hand?(target===work.dock?'離して完成位置へ':target?'離して接合':'橙の部品に合わせる'):
+   work.pieces.size?'配置済 '+work.dock.ids.length+' / '+work.views.length+'　残り '+work.pieces.size+' 組':'組立完了 ✓');
+ }
+ private closeBench(){
+  const b=this.bench;if(!b)return;
+  this.bench=undefined;
+  for(const actor of b.actors.values()){
+   this.world.getSystem(GrabSystem)?.forceRelease(actor);actor.dispose();
+  }
+  b.stage.dispose();b.table.geometry.dispose();b.table.material.dispose();b.ghost.dispose();
+  for(const view of b.work.views)view.material.dispose();
+  if(b.model.object3D){
+   b.model.object3D.visible=true;b.model.object3D.pointerEvents=b.pointers;
+   this.text('Selection',b.model.object3D.name);
+  }
+  if(this.outline)this.outline.visible=true;
+  this.renderExplosion();
+ }
  private select(entity:Entity){
+  this.closeBench();
   this.selected=entity;
   this.outlineEntity?.dispose();
   this.outline=new BoxHelper(entity.object3D!,0x7bbdc8);
@@ -329,10 +408,16 @@ export class RoomSystem extends createSystem({
   this.controls.getElementById('ExplosionControls')?.setProperties({display:open?'flex':'none'});
   this.controls.getElementById('Explode')?.setProperties({opacity:available?1:.45,backgroundColor:open?'#b9dfe4':'#e5f2f4'});
   this.text('ExplodeLabel',available?open?'爆発図を閉じる':'爆発図':entity?.object3D?.userData.explosionReason??'爆発図 部品構成が必要です');
+  this.controls.getElementById('Bench')?.setProperties({display:entity&&this.assemblies.get(entity)?.every(p=>p.generated)?'flex':'none'});
+  this.controls.getElementById('ExplosionSlider')?.setProperties({display:this.bench?'none':'flex'});
+  this.controls.getElementById('BenchUndo')?.setProperties({display:this.bench?'flex':'none'});
+  this.text('BenchLabel',this.bench?'検査終了・元に戻す':'組立検査を始める');
+  if(this.bench)return;
   this.text('ExplosionValue',`分離量 ${Math.round(value*100)}%  0%で組立に戻る`);
   this.explosionSlider?.setProperties({value:Math.round(value*100)});
  }
  private setExplosion(value:number){
+  if(this.bench)return;
   if(this.measurementLocked)return;
   const entity=this.selected,parts=entity?this.assemblies.get(entity):undefined;
   if(!entity?.object3D||!parts)return;
@@ -348,6 +433,7 @@ export class RoomSystem extends createSystem({
   this.rebuildCollider(entity,true);this.renderExplosion();
  }
  resetSelected(actualSize=false){
+  this.closeBench();
   if(this.measurementLocked)return;
   const entity=this.selected;if(!entity?.object3D)return;
   this.world.getSystem(GrabSystem)?.forceRelease(entity);
@@ -363,6 +449,7 @@ export class RoomSystem extends createSystem({
   this.rebuildCollider(entity,true);
  }
  deleteSelected(){
+  this.closeBench();
   if(this.measurementLocked)return;
   const entity=this.selected;if(!entity)return;
   this.world.getSystem(GrabSystem)?.forceRelease(entity);
@@ -374,6 +461,7 @@ export class RoomSystem extends createSystem({
   this.text('Selection','モデルを追加できます');this.text('Scale','');
  }
  setMeasurementLock(locked:boolean){
+  this.closeBench();
   if(locked===this.measurementLocked)return;
   this.measurementLocked=locked;
   if(locked){
@@ -447,12 +535,13 @@ export class RoomSystem extends createSystem({
   if(!this.initialPlaced)this.placePanels();
   this.outline?.update();
   if(this.selected?.object3D)this.text('Scale',`倍率 ${Math.round(this.selected.object3D.scale.x*100)}%`);
-  this.placeMaterialPanel();
+  if(this.bench){this.updateBench();this.materialsPanel.visible=false;}else this.placeMaterialPanel();
   if(this.measurementLocked){
    for(const entity of this.queries.models.entities)if(entity.object3D)entity.object3D.pointerEvents='none';
    return;
   }
   for(const entity of this.queries.models.entities){
+   if(this.bench?.model===entity)continue;
    const object=entity.object3D;if(!object)continue;
    object.scale.setScalar(Math.max(.001,Math.min(100,object.scale.x)));
    const previous=entity.getValue(RoomModel,'colliderScale')??1;
@@ -463,6 +552,7 @@ export class RoomSystem extends createSystem({
   }
  }
  private endSession(){
+  this.closeBench();
   this.measurementLocked=false;this.measurementRestore.clear();
   for(const playback of this.playbacks.values())playback.dispose();this.playbacks.clear();
   this.selected=null;this.drag=null;this.materialsPanel.visible=false;
