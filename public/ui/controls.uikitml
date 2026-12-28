@@ -16,6 +16,7 @@
 <button id="Explode" class="btn"><img id="ExplodeLabel" class="label" src="/ui/labels/title.png" /></button>
 <div id="ExplosionControls" style="display: none; flex-direction: column; gap: 1;">
 <button id="Bench" class="btn"><img id="BenchLabel" class="label" src="/ui/labels/title.png" /></button>
+<button id="BenchUndo" class="btn"><img id="BenchUndoLabel" class="label" src="/ui/labels/title.png" /></button>
 <img id="ExplosionValue" class="label" src="/ui/labels/scale.png" />
 <Slider id="ExplosionSlider" min="0" max="100" step="1" value="0" size="sm" width="38" />
 </div>
